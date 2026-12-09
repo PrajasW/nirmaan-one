@@ -27,7 +27,7 @@ Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/PrajasW/nirmaan-one.git && cd nirmaan-one
 uv sync                                          # install dependencies
-uv run python -m pathways.pipeline               # build the registry from the demo sheets (~30 s)
+uv run python -m pathways.pipeline               # build the registry from the demo sheets (~15 s)
 uv run streamlit run app/Home.py                 # open http://localhost:8501
 ```
 
