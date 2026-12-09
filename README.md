@@ -19,9 +19,8 @@ Nirmaan runs three interventions: **School Adoption → Skill Development → Im
 
 The **District Map** page (`/map`) shows where Nirmaan works. Telangana districts are shaded by a chosen metric: beneficiaries, active enrollments, placements, people awaiting the next stage, or completion rate. Each district has a marker with its own numbers.
 
-- **Boundaries:** the 10 Telangana districts as drawn in 2016 (`src/data/telangana_districts.json`), simplified from [gggodhwani/telangana_boundaries](https://github.com/gggodhwani/telangana_boundaries) under the MIT licence (`src/data/telangana_districts.LICENSE`).
-- **Newer districts:** Nirmaan uses the current district names, so Medchal-Malkajgiri is shaded inside the 2016 Rangareddy outline and Sangareddy inside Medak. Their counts are added together, and rates are combined from the underlying totals rather than averaged. Each district keeps its own marker with its exact numbers.
-- **Spelling variants:** free-text district names typed at registration are matched to the master list using known variants (`src/lib/districts.ts`). Districts outside Telangana are listed beside the map instead of on it.
+- **Boundaries:** all 33 current Telangana districts (`src/data/telangana_districts.json`), sourced from [udit-001/india-maps-data](https://github.com/udit-001/india-maps-data) and normalized to current official district names (`src/data/telangana_districts.LICENSE`).
+- **Spelling variants:** free-text district names (including legacy names such as Warangal Urban/Rural or Komaram Bheem) typed at registration are matched to the 33-district master list using known variants (`src/lib/districts.ts`). Districts outside Telangana are listed beside the map instead of on it.
 - **Interaction:** hover for details, click a district to focus it, or open the table view.
 - **Privacy:** for Viewers, counts below 5 are shown as "<5".
 - **Offline:** no map tiles or external services are used, so it works offline.

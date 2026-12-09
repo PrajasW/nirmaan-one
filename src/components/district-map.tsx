@@ -1,12 +1,10 @@
 "use client";
 
 /**
- * District map of Telangana: Nirmaan's districts shaded by a metric, with a marker per district.
- * A React/SVG port of the Plotly `district_map` (choropleth + Scattergeo markers):
- *  - 2016 district outlines are shaded by the metric; newer Nirmaan districts inside an old
- *    outline are added up (rates are combined as Σnumerator / Σdenominator, not averaged);
- *  - outlines with no Nirmaan district are drawn in a neutral fill;
- *  - each Nirmaan district has its own marker + label with its exact numbers;
+ * District map of Telangana: all 33 current districts shaded by a metric, with a marker per district.
+ *  - Each of the 33 post-2019 district outlines is shaded by the selected metric;
+ *  - outlines with no Nirmaan beneficiaries yet are drawn in a neutral fill;
+ *  - each covered district has its own marker + label with its exact numbers;
  *  - `suppressBelow` shows small counts as "<n" (aggregate-only roles).
  * No map tiles are used, so the map works offline.
  */
@@ -156,7 +154,6 @@ export function DistrictMap({ districts, outside, suppressBelow }: {
               const v = regionVal.get(name);
               const covered = v != null;
               const isSel = name === selRegion;
-              const who = (members.get(name) ?? []).map((m) => m.name).join(" + ");
               return (
                 <path key={name} d={d}
                   fill={covered ? rampColor(v! / zmax) : EMPTY_FILL}
@@ -164,8 +161,8 @@ export function DistrictMap({ districts, outside, suppressBelow }: {
                   className={covered ? "cursor-pointer transition-[filter] hover:brightness-95" : ""}
                   onClick={() => covered && setSelected((s) => (members.get(name)?.some((m) => m.id === s) ? null : members.get(name)![0].id))}
                   onMouseMove={(e) => move(e, covered ? (
-                    <><b>{name}</b> <span className="text-slate-500">(2016 boundary)</span><br />Nirmaan districts: {who}<br />{metric.label}: <b>{show(v!)}</b></>
-                  ) : (<><b>{name}</b><br />No Nirmaan district here yet</>))}
+                    <><b>{name}</b><br />{metric.label}: <b>{show(v!)}</b></>
+                  ) : (<><b>{name}</b><br />No beneficiaries recorded here yet</>))}
                 />
               );
             })}
@@ -221,14 +218,14 @@ export function DistrictMap({ districts, outside, suppressBelow }: {
             <table className="w-full text-sm">
               <thead className="bg-slate-50/60">
                 <tr>
-                  <th className="th">District</th><th className="th">2016 outline</th><th className="th text-right">Beneficiaries</th>
+                  <th className="th">District</th><th className="th text-right">Beneficiaries</th>
                   <th className="th text-right">Active</th><th className="th text-right">Placed</th><th className="th text-right">Awaiting next stage</th><th className="th text-right">Completion</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {districts.map((d) => (
                   <tr key={d.id}>
-                    <td className="td font-medium">{d.name}</td><td className="td text-muted">{d.geoRegion}</td>
+                    <td className="td font-medium">{d.name}</td>
                     <td className="td text-right tabular-nums">{fmtCount(d.beneficiaries)}</td><td className="td text-right tabular-nums">{fmtCount(d.active)}</td>
                     <td className="td text-right tabular-nums">{fmtCount(d.placed)}</td><td className="td text-right tabular-nums">{fmtCount(d.eligible)}</td>
                     <td className="td text-right tabular-nums">{fmtRate(d.closed ? d.completed / d.closed : null)}</td>
@@ -246,9 +243,7 @@ export function DistrictMap({ districts, outside, suppressBelow }: {
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="flex items-center gap-2 text-[17px] font-semibold"><MapPin size={18} className="text-[#2F4A63]" /> {selDistrict.name}</h2>
-                <p className="text-[13px] text-muted">
-                  {selDistrict.geoRegion === selDistrict.name ? "District" : `Inside the 2016 ${selDistrict.geoRegion} outline`}
-                </p>
+                <p className="text-[13px] text-muted">Telangana district</p>
               </div>
               <button onClick={() => setSelected(null)} className="rounded-md p-1 text-slate-400 hover:bg-slate-100" aria-label="Clear selection"><X size={16} /></button>
             </div>
