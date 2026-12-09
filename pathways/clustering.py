@@ -171,7 +171,7 @@ def master_records(records: pd.DataFrame, assign: pd.DataFrame) -> pd.DataFrame:
         by = _mode(pd.to_numeric(g["birth_year"], errors="coerce").dropna().astype(int).tolist())
         phones = [p for p in g["phone_std"] if isinstance(p, str)]
         consents = set(g["consent_std"])
-        programs = sorted(set(g["program"]), key=lambda p: ["school_adoption", "skilling", "impact_hiring"].index(p)
+        programs = sorted(set(g["program"]) - {"registration"}, key=lambda p: ["school_adoption", "skilling", "impact_hiring"].index(p)
                           if p in ("school_adoption", "skilling", "impact_hiring") else 9)
         display = " ".join(w for w in [(given or "").title(),
                                          (surname or "").title() or ((initial or "").upper() + ".")] if w and w != ".")

@@ -2,6 +2,7 @@
 
     uv run python -m pathways.pipeline            # use the saved model if there is one
     uv run python -m pathways.pipeline --retrain  # re-estimate the model (uses reviewer labels)
+    uv run python -m pathways.pipeline --demo-activity  # plus synthetic programmes, enrolments and follow-ups
 
 ingest -> standardise -> match (Splink) -> cluster -> person registry -> journeys
 -> eligibility rules -> referrals -> accuracy against the answer key.
@@ -20,9 +21,11 @@ from pathways import db
 from pathways.clustering import carry_forward_ids, cluster, exclusive_keys, master_records
 from pathways.config import settings
 from pathways.evaluate import evaluate
+from pathways.registry import registration_records
 from pathways.ingest import SheetLoad, ingest, load_default_sheets
 from pathways.journey import build_journeys
 from pathways.matching import run_matching
+from pathways.programmes import enrollment_events, resolve as resolve_enrollments
 from pathways.rules import evaluate_rules, load_rules, merge_referrals, rules_frame
 
 
@@ -58,6 +61,9 @@ def run_pipeline(loads: list[SheetLoad] | None = None, retrain: bool = False,
         raise PipelineError(f"No program rows to process. Upload at least one sheet with data rows, "
                             f"or generate demo data (sheets are read from {s.raw_dir}).")
     records = ingest(loads)
+    regs = registration_records()   # people registered in the app are matched like any sheet row
+    if len(regs):
+        records = pd.concat([records, regs], ignore_index=True)
     sheets = [l.source_sheet for l in loads]
     return _match_and_rebuild(records, retrain, auto_link, review_floor, actor, t0, sheets, action="pipeline_run")
 
@@ -103,6 +109,7 @@ def rebuild(auto_link: float | None = None, review_floor: float | None = None, a
     people, journeys and referrals. Fast: Splink does not run again."""
     s = settings()
     t0 = t0 or time.time()
+    db.init_schema()
     prev = last_run() or {}
     auto_link = auto_link if auto_link is not None else prev.get("auto_link", s.auto_link)
     review_floor = review_floor if review_floor is not None else prev.get("review_floor", s.review_floor)
@@ -119,7 +126,11 @@ def rebuild(auto_link: float | None = None, review_floor: float | None = None, a
         prev_link = db.query("SELECT source_record_id, nirmaan_id FROM link")
         assign = carry_forward_ids(assign, dict(zip(prev_link["source_record_id"], prev_link["nirmaan_id"])))
     people = master_records(records, assign)
-    events = build_journeys(records, assign)
+    # enrolments made in the app follow their anchor row to whoever it belongs to now
+    progs = db.query("SELECT * FROM programme")
+    enr = resolve_enrollments(db.query("SELECT * FROM enrollment"), assign)
+    events = build_journeys(records, assign, enrollment_events(enr, progs))
+    people = _with_event_programs(people, events)
 
     link = assign.rename(columns={})
     link["reviewed_by"] = None
@@ -158,7 +169,7 @@ def rebuild(auto_link: float | None = None, review_floor: float | None = None, a
 
     # one transaction, so other sessions never see people from one build and links from another
     db.replace_tables({"person": people, "link": link, "journey_event": events, "rule": rules_frame(rules)},
-                      keep_schema={"referral": referrals, "match_review": match_review})
+                      keep_schema={"referral": referrals, "match_review": match_review, "enrollment": enr})
 
     accuracy = evaluate(records, assign, s.answer_key)
     metrics = {
@@ -183,6 +194,19 @@ def rebuild(auto_link: float | None = None, review_floor: float | None = None, a
     }
     db.execute("INSERT INTO run_log VALUES (?, ?, ?)", [metrics["run_id"], dt.datetime.now(), json.dumps(metrics)])
     return metrics
+
+
+def _with_event_programs(people: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+    """Add program areas a person joined through the app to their program list."""
+    if events.empty or people.empty:
+        return people
+    order = ["school_adoption", "skilling", "impact_hiring"]
+    by_person = events[events["program"].isin(order)].groupby("nirmaan_id")["program"].agg(set).to_dict()
+    progs = []
+    for nid, current in zip(people["nirmaan_id"], people["programs"]):
+        allp = set(filter(None, str(current or "").split(","))) | by_person.get(nid, set())
+        progs.append(",".join(p for p in order if p in allp))
+    return people.assign(programs=progs, n_programs=[len([x for x in p.split(",") if x]) for p in progs])
 
 
 # --------------------------------------------------------------- human actions
@@ -278,8 +302,13 @@ def main():
     ap.add_argument("--retrain", action="store_true", help="re-estimate the Splink model")
     ap.add_argument("--auto-link", type=float)
     ap.add_argument("--review-floor", type=float)
+    ap.add_argument("--demo-activity", action="store_true",
+                    help="also add synthetic app activity: programmes, enrolments, referral follow-ups")
     a = ap.parse_args()
     _print_summary(run_pipeline(retrain=a.retrain, auto_link=a.auto_link, review_floor=a.review_floor))
+    if a.demo_activity:
+        from pathways.demo import seed_demo_activity
+        print("demo activity:     ", seed_demo_activity())
 
 
 if __name__ == "__main__":

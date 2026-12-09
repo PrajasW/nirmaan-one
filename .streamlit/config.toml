@@ -1,13 +1,32 @@
 [theme]
+# Brand palette: navy #131B2B, slate #2F4A63, teal #5B91A3, mint #CFEAE0
 base = "light"
-primaryColor = "#2370cd"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f9f9f9"
-textColor = "#191919"
-font = "sans serif"
+primaryColor = "#2F4A63"
+backgroundColor = "#f4f7f8"
+secondaryBackgroundColor = "#eaf1f3"
+textColor = "#1c2638"
+linkColor = "#2F4A63"
+borderColor = "#d8e2e7"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+font = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
+headingFont = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
+# program colours: School Adoption, Skill Development, Impact Hiring, Alumni
+# (validated with the dataviz palette checker; coral and amber are below 3:1, so charts carry labels)
+chartCategoricalColors = ["#1f8db0", "#e07a5f", "#7a6fcf", "#d4a72c"]
+
+[theme.sidebar]
+backgroundColor = "#131B2B"
+secondaryBackgroundColor = "#1f2b40"
+textColor = "#e3ecf1"
+primaryColor = "#CFEAE0"
+borderColor = "#2F4A63"
 
 [server]
 headless = true
+
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false

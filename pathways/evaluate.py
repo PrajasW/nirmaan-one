@@ -11,6 +11,9 @@ def load_truth(answer_key: Path, records: pd.DataFrame) -> pd.Series | None:
     if not Path(answer_key).exists():
         return None
     key = pd.read_csv(answer_key)
+    full = records
+    # rows registered in the app are not part of the demo sheets the key describes
+    records = records[records["program"].isin(set(key["program"]))]
     loaded = records.groupby("program").size().to_dict()
     expected = key.groupby("program").size().to_dict()
     if loaded != expected:
@@ -23,8 +26,8 @@ def load_truth(answer_key: Path, records: pd.DataFrame) -> pd.Series | None:
     if any(demo_files.get(p) != f for p, f in sheets.items()):
         return None
     by_row = dict(zip(zip(key["program"], key["row_ref"]), key["true_person_id"]))
-    truth = [by_row.get((p, r)) for p, r in zip(records["program"], records["row_ref"])]
-    return pd.Series(truth, index=records["source_record_id"].values, name="true_person_id")
+    truth = [by_row.get((p, r)) for p, r in zip(full["program"], full["row_ref"])]
+    return pd.Series(truth, index=full["source_record_id"].values, name="true_person_id")
 
 
 def _pairs(sizes) -> int:
@@ -38,6 +41,7 @@ def evaluate(records: pd.DataFrame, assign: pd.DataFrame, answer_key: Path) -> d
     eligible = records.loc[records["consent_std"] != "no", "source_record_id"]
     df = assign[assign["source_record_id"].isin(eligible)].copy()
     df["truth"] = df["source_record_id"].map(truth)
+    df = df[df["truth"].notna()]
     tp = _pairs(df.groupby(["nirmaan_id", "truth"]).size())
     pred_pairs = _pairs(df.groupby("nirmaan_id").size())
     true_pairs = _pairs(df.groupby("truth").size())
@@ -55,5 +59,5 @@ def evaluate(records: pd.DataFrame, assign: pd.DataFrame, answer_key: Path) -> d
         "over_merged_ids": int((per_pred > 1).sum()),   # one ID holding two real people
         "split_people": int((per_true > 1).sum()),      # one person spread over two IDs
         "rows_evaluated": int(len(df)),
-        "opted_out_rows": int((records["consent_std"] == "no").sum()),
+        "opted_out_rows": int(((records["consent_std"] == "no") & truth.reindex(records["source_record_id"]).notna().values).sum()),
     }

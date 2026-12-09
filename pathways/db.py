@@ -2,7 +2,8 @@
 
 Rebuilt on every pipeline run: source_record, person, link, journey_event, rule,
 match_candidate. Kept across runs, because people made them: match_review
-decisions, referral status/owner/notes, and the audit_log.
+decisions, referral status/owner/notes, registrations, programmes and
+enrolments made in the app, and the audit_log.
 """
 from __future__ import annotations
 
@@ -36,6 +37,27 @@ PERSISTENT_DDL = [
         entity_id VARCHAR, details VARCHAR)""",
     """CREATE TABLE IF NOT EXISTS run_log (
         run_id VARCHAR, ts TIMESTAMP, metrics VARCHAR)""",
+    # Nirmaan One: people registered directly in the app (each becomes a source row)
+    """CREATE TABLE IF NOT EXISTS registration (
+        reg_id VARCHAR PRIMARY KEY,
+        full_name VARCHAR, gender VARCHAR, dob VARCHAR, age VARCHAR, phone VARCHAR,
+        guardian_name VARCHAR, village VARCHAR, district VARCHAR, pincode VARCHAR,
+        aadhaar_last4 VARCHAR, consent VARCHAR, notes VARCHAR,
+        linked_to VARCHAR,          -- Nirmaan ID chosen at registration, if any
+        registered_by VARCHAR, registered_at TIMESTAMP)""",
+    # Nirmaan One: programmes created and run in the app
+    """CREATE TABLE IF NOT EXISTS programme (
+        programme_id VARCHAR PRIMARY KEY,
+        name VARCHAR, program VARCHAR, district_id VARCHAR, centre VARCHAR,
+        start_date DATE, end_date DATE, capacity INTEGER, description VARCHAR,
+        status VARCHAR, created_by VARCHAR, created_at TIMESTAMP)""",
+    # enrolment of a person in a programme; anchor_record_id finds the person again after merges
+    """CREATE TABLE IF NOT EXISTS enrollment (
+        enrollment_id VARCHAR PRIMARY KEY,
+        programme_id VARCHAR, nirmaan_id VARCHAR, anchor_record_id VARCHAR,
+        enrolled_on DATE, status VARCHAR, progress INTEGER, assessment VARCHAR,
+        completed_on DATE, employer VARCHAR, job_role VARCHAR, salary INTEGER,
+        notes VARCHAR, referral_id VARCHAR, updated_by VARCHAR, updated_at TIMESTAMP)""",
 ]
 
 

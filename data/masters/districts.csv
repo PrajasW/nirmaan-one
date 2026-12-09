@@ -1,11 +1,11 @@
-district_id,district,aliases
-HYD,Hyderabad,hyd|hyderabad urban|hyderabad dist|hyderabad district
-RRD,Rangareddy,ranga reddy|r r dist|rr district|r.r. district|rangareddy dist|r r district
-MDL,Medchal-Malkajgiri,medchal|malkajgiri|medchal malkajgiri|medchal dist
-SRD,Sangareddy,sangareddy dist|sanga reddy
-WGL,Warangal,warangal urban|hanamkonda|warangal dist
-NLG,Nalgonda,nalgonda dist|nalgonda district
-KMM,Khammam,khammam dist
-KNR,Karimnagar,karimnagar dist|karim nagar
-MBN,Mahabubnagar,mahbubnagar|mahaboobnagar|mbnr
-NZB,Nizamabad,nizamabad dist|nizambad
+district_id,district,aliases,geo_region,lat,lon
+HYD,Hyderabad,hyd|hyderabad urban|hyderabad dist|hyderabad district,Hyderabad,17.385,78.487
+RRD,Rangareddy,ranga reddy|r r dist|rr district|r.r. district|rangareddy dist|r r district,Rangareddy,17.25,78.25
+MDL,Medchal-Malkajgiri,medchal|malkajgiri|medchal malkajgiri|medchal dist,Rangareddy,17.55,78.56
+SRD,Sangareddy,sangareddy dist|sanga reddy,Medak,17.62,78.09
+WGL,Warangal,warangal urban|hanamkonda|warangal dist,Warangal,17.97,79.59
+NLG,Nalgonda,nalgonda dist|nalgonda district,Nalgonda,17.05,79.27
+KMM,Khammam,khammam dist,Khammam,17.25,80.15
+KNR,Karimnagar,karimnagar dist|karim nagar,Karimnagar,18.44,79.13
+MBN,Mahabubnagar,mahbubnagar|mahaboobnagar|mbnr,Mahabubnagar,16.74,78.0
+NZB,Nizamabad,nizamabad dist|nizambad,Nizamabad,18.67,78.09

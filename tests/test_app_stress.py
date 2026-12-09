@@ -51,14 +51,14 @@ def test_profile_renders_for_edge_people(built):
     ids = edge_people()
     assert len(ids) >= 10
     for nid in ids:
-        at = page("pages/1_Profile.py", profile_nid=nid, profile_query="zzzz-no-match")
+        at = page("views/profile.py", profile_nid=nid, profile_query="zzzz-no-match")
         assert not at.exception, (nid, [e.value for e in at.exception])
         text = visible_text(at)
         assert " nan" not in text.lower() and "nan " not in text.lower(), (nid, text)
 
 
 def test_profile_stale_id_shows_message(built):
-    at = page("pages/1_Profile.py", profile_nid="NRM-GONE00", profile_query="zzzz-no-match")
+    at = page("views/profile.py", profile_nid="NRM-GONE00", profile_query="zzzz-no-match")
     assert not at.exception
     assert any("has changed" in w.value for w in at.warning)
 
@@ -96,14 +96,14 @@ def test_referrals_history_with_orphaned_referral(built):
     rid = db.query("SELECT referral_id FROM referral WHERE active ORDER BY 1 LIMIT 1").iloc[0, 0]
     update_referral(rid, "tester", status="Contacted")
     db.execute("UPDATE referral SET nirmaan_id = 'NRM-GONE00', active = FALSE WHERE referral_id = ?", [rid])
-    at = page("pages/2_Referrals.py")
+    at = page("views/eligibility.py")
     at.toggle[0].set_value(True).run()
     assert not at.exception, [e.value for e in at.exception]
     rebuild(actor="tester")
 
 
 def test_referrals_filters_to_empty(built):
-    at = page("pages/2_Referrals.py")
+    at = page("views/eligibility.py")
     at.multiselect[2].set_value(["Not interested"]).run()
     assert not at.exception
 
@@ -111,13 +111,13 @@ def test_referrals_filters_to_empty(built):
 def test_dashboard_every_district_filter(built):
     districts = db.query("SELECT DISTINCT district_id FROM person WHERE district_id IS NOT NULL")["district_id"]
     for d in list(districts) + ["NZB"]:
-        at = page("pages/4_Dashboard.py")
+        at = page("views/reports.py")
         at.multiselect[0].set_value([d]).run()
         assert not at.exception, (d, [e.value for e in at.exception])
 
 
 def test_dashboard_has_no_names(built):
-    at = page("pages/4_Dashboard.py", role="Leadership / funder")
+    at = page("views/reports.py", role="Leadership / funder")
     names = set(db.query("SELECT given_name FROM person WHERE given_name IS NOT NULL")["given_name"].str.title())
     text = visible_text(at)
     assert not any(f" {n} " in f" {text} " for n in names if len(n) > 3)
@@ -128,11 +128,11 @@ def test_match_review_until_empty(built):
         pending = db.query("SELECT count(*) FROM match_review WHERE decision IS NULL").iloc[0, 0]
         if pending == 0:
             break
-        at = page("pages/3_Match_Review.py")
+        at = page("views/match_review.py")
         assert not at.exception, [e.value for e in at.exception]
         [b for b in at.button if b.label == "Different people"][0].click().run()
         assert not at.exception, [e.value for e in at.exception]
-    at = page("pages/3_Match_Review.py")
+    at = page("views/match_review.py")
     assert not at.exception
     assert any("Nothing to review" in s.value for s in at.success)
 
@@ -186,8 +186,8 @@ def test_single_csv_upload_then_restore(built, project):
 
 
 def test_regression_home_and_pages_after_restore(built):
-    for name in ["Home.py", "pages/1_Profile.py", "pages/2_Referrals.py", "pages/3_Match_Review.py",
-                 "pages/4_Dashboard.py", "pages/5_Data_Quality.py"]:
+    for name in ["views/data_sources.py", "views/profile.py", "views/eligibility.py", "views/match_review.py",
+                 "views/reports.py", "views/data_quality.py"]:
         at = page(name)
         assert not at.exception, (name, [e.value for e in at.exception])
 

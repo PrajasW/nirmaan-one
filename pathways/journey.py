@@ -116,9 +116,10 @@ def _hiring_events(g: pd.DataFrame) -> list[dict]:
     return ev
 
 
-def build_journeys(records: pd.DataFrame, assign: pd.DataFrame) -> pd.DataFrame:
+def build_journeys(records: pd.DataFrame, assign: pd.DataFrame, extra: list[dict] | None = None) -> pd.DataFrame:
+    """extra: events from outside the sheets (enrolments made in Nirmaan One)."""
     df = records.merge(assign[["source_record_id", "nirmaan_id"]], on="source_record_id")
-    events: list[dict] = []
+    events: list[dict] = list(extra or [])
     for (nid, program), g in df.groupby(["nirmaan_id", "program"]):
         if program == "school_adoption":
             events += _school_events(g)
