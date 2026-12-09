@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nirmaan
+          POSTGRES_PASSWORD: nirmaan
+          POSTGRES_DB: nirmaan_one
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nirmaan" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://nirmaan:nirmaan@localhost:5432/nirmaan_one
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdefghij
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - name: Smoke test (migrate + seed against real Postgres)
+        run: |
+          npm start &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 2; done
+          curl -sf -X POST http://localhost:3000/api/auth/sign-in/email \
+            -H "Content-Type: application/json" -H "Origin: http://localhost:3000" \
+            -d '{"email":"admin@nirmaan.org","password":"Nirmaan@123"}' -c cookies.txt
+          curl -sf -b cookies.txt http://localhost:3000/ -o /dev/null
+          curl -sf -b cookies.txt http://localhost:3000/eligibility -o /dev/null
+          curl -sf -b cookies.txt http://localhost:3000/reports -o /dev/null
+
+  docker:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t nirmaan-one:${{ github.sha }} .
+      # To deploy to Azure: log in with azure/login, push to Azure Container Registry,
+      # then update the Azure VM / Web App for Containers to pull the new tag.

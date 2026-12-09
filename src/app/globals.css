@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --color-brand-50: #eef8f0;
+  --color-brand-100: #e1f3e5;
+  --color-brand-200: #bfe3c8;
+  --color-brand-300: #8fd09f;
+  --color-brand-500: #34a35a;
+  --color-brand-600: #1f8a48;
+  --color-brand-700: #10703b;
+  --color-brand-800: #0c5c31;
+  --color-brand-900: #083f23;
+  --color-ink: #1b1f1d;
+  --color-muted: #6b7280;
+  --color-line: #e9ece9;
+  --color-canvas: #f7f9f7;
+}
+
+:root {
+  color-scheme: light;
+  /* Validated categorical chart palette (fixed order — colour follows the program, never its rank) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+@utility card {
+  @apply rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04),0_2px_8px_rgba(16,24,40,0.04)];
+}
+@utility input {
+  @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
+}
+@utility label {
+  @apply mb-1 block text-xs font-medium text-slate-600;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium transition disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-brand-700 text-white hover:bg-brand-800;
+}
+@utility btn-secondary {
+  @apply btn border border-line bg-white text-slate-700 hover:bg-slate-50;
+}
+@utility btn-ghost {
+  @apply btn text-slate-600 hover:bg-slate-100;
+}
+@utility th {
+  @apply px-4 py-2.5 text-left text-xs font-medium tracking-wide text-slate-500 uppercase;
+}
+@utility td {
+  @apply px-4 py-3 text-sm;
+}
+
+/* Assistant markdown */
+.chat-md p { margin: 0.35rem 0; }
+.chat-md ul { list-style: disc; padding-left: 1.2rem; margin: 0.35rem 0; }
+.chat-md ol { list-style: decimal; padding-left: 1.2rem; margin: 0.35rem 0; }
+.chat-md li { margin: 0.15rem 0; }
+.chat-md strong { font-weight: 600; }
+.chat-md h1, .chat-md h2, .chat-md h3 { font-weight: 600; margin: 0.6rem 0 0.25rem; }
+.chat-md th { text-align: left; font-weight: 600; border-bottom: 1px solid var(--color-line); padding: 4px 6px; background: #f8fafc; }
+.chat-md td { border-bottom: 1px solid var(--color-line); padding: 4px 6px; }
+.chat-md code { background: #f1f5f9; border-radius: 4px; padding: 0 4px; font-size: 0.85em; }

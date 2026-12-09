@@ -1,0 +1,43 @@
+{
+  "name": "nirmaan-one",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "eslint",
+    "db:reset": "node -e \"require('fs').rmSync('.data/pg',{recursive:true,force:true});console.log('Embedded database removed - it will be recreated with demo data on next start.')\"",
+    "prod": "next build && next start -p 3000"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@google/genai": "^3.8.0",
+    "better-auth": "^1.7.30",
+    "d3-geo": "^3.1.2",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.89.0",
+    "next": "15.5.29",
+    "pg": "^8.23.1",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-markdown": "^10.1.0",
+    "recharts": "^3.11.3",
+    "remark-gfm": "^4.0.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@tailwindcss/postcss": "^4",
+    "@types/d3-geo": "^3.1.1",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "15.5.29",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
