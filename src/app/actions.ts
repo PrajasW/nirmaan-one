@@ -7,7 +7,13 @@ import { z } from "zod";
 import { db } from "@/db";
 import { beneficiaries, enrollments, pathways, programs, timelineEvents, user as userTable } from "@/db/schema";
 import { invalidateAll } from "@/lib/cache";
-import { findPossibleDuplicates, warmCaches } from "@/lib/data";
+import { findPossibleDuplicates, getBeneficiaryDuplicateIndex, listPrograms, warmCaches } from "@/lib/data";
+import {
+  normalizeAndValidateRow,
+  type DuplicateHit,
+  type ImportFieldKey,
+  type PreviewRow,
+} from "@/lib/import-beneficiaries";
 import { ROLES, canActOnProgram } from "@/lib/rbac";
 import { ForbiddenError, requirePermission } from "@/lib/session";
 
@@ -104,6 +110,153 @@ export async function registerBeneficiary(_prev: RegisterState, form: FormData):
 
 function cohortFor(code: string, d: Date) {
   return `${code}-${d.getFullYear()}-${d.getMonth() < 6 ? "A" : "B"}`;
+}
+
+/* ───────────── Bulk import from Excel / CSV ───────────── */
+
+export type ImportBatchInput = {
+  rows: Record<string, string>[];
+  mapping: Record<ImportFieldKey, string>;
+  defaultProgramId?: number;
+};
+
+export type ImportCommitResult = {
+  imported: number;
+  skippedDuplicates: number;
+  failed: number;
+  createdIds: number[];
+};
+
+async function evaluateImportRows(
+  user: Awaited<ReturnType<typeof requirePermission>>,
+  input: ImportBatchInput,
+): Promise<PreviewRow[]> {
+  if (input.defaultProgramId && !canActOnProgram(user, input.defaultProgramId)) {
+    throw new ForbiddenError("You can only enroll beneficiaries into the program you manage.");
+  }
+  const allowedPrograms = (await listPrograms())
+    .filter((p) => p.status === "active" && canActOnProgram(user, p.id))
+    .map((p) => ({ id: p.id, code: p.code, name: p.name }));
+
+  const dbIndex = await getBeneficiaryDuplicateIndex();
+  const seenPhones = new Map<string, number>();
+  const seenNameDob = new Map<string, number>();
+
+  return input.rows.map((raw, idx) => {
+    const rowNumber = idx + 2; // 1-based sheet row (row 1 is headers)
+    const { data, errors } = normalizeAndValidateRow(raw, input.mapping, allowedPrograms, input.defaultProgramId);
+
+    let duplicate: DuplicateHit | null = null;
+    if (!errors.length) {
+      const nameDobKey = `${data.firstName.trim().toLowerCase()}|${data.lastName.trim().toLowerCase()}|${data.dateOfBirth}`;
+      const dbPhone = data.phone ? dbIndex.byPhone.get(data.phone) : undefined;
+      const dbName = dbIndex.byNameDob.get(nameDobKey);
+      if (dbPhone) {
+        duplicate = { ...dbPhone, reason: "Same mobile number" };
+      } else if (dbName) {
+        duplicate = { ...dbName, reason: "Same name and date of birth" };
+      } else if (data.phone && seenPhones.has(data.phone)) {
+        duplicate = { id: 0, uid: `Row ${seenPhones.get(data.phone)}`, name: `${data.firstName} ${data.lastName}`, reason: "Duplicate mobile in file" };
+      } else if (seenNameDob.has(nameDobKey)) {
+        duplicate = { id: 0, uid: `Row ${seenNameDob.get(nameDobKey)}`, name: `${data.firstName} ${data.lastName}`, reason: "Duplicate name & DOB in file" };
+      }
+      if (data.phone && !seenPhones.has(data.phone)) seenPhones.set(data.phone, rowNumber);
+      if (!seenNameDob.has(nameDobKey)) seenNameDob.set(nameDobKey, rowNumber);
+    }
+
+    return { rowNumber, data, errors, duplicate };
+  });
+}
+
+export async function previewBeneficiaryImport(input: ImportBatchInput): Promise<PreviewRow[]> {
+  const user = await requirePermission("beneficiary:write");
+  return evaluateImportRows(user, input);
+}
+
+export async function importBeneficiaries(input: ImportBatchInput & { skipDuplicates: boolean }): Promise<ImportCommitResult> {
+  const user = await requirePermission("beneficiary:write");
+  const evaluated = await evaluateImportRows(user, input);
+
+  let imported = 0;
+  let skippedDuplicates = 0;
+  let failed = 0;
+  const createdIds: number[] = [];
+
+  const allPrograms = await listPrograms();
+  const programMap = new Map(allPrograms.map((p) => [p.id, p]));
+  const now = new Date();
+
+  await db.transaction(async (tx) => {
+    for (const row of evaluated) {
+      if (row.errors.length) {
+        failed++;
+        continue;
+      }
+      if (row.duplicate && input.skipDuplicates) {
+        skippedDuplicates++;
+        continue;
+      }
+
+      const d = row.data;
+      const [b] = await tx
+        .insert(beneficiaries)
+        .values({
+          firstName: d.firstName,
+          lastName: d.lastName,
+          gender: d.gender,
+          dateOfBirth: d.dateOfBirth,
+          phone: d.phone ?? null,
+          email: d.email ?? null,
+          guardianName: d.guardianName ?? null,
+          educationLevel: d.educationLevel,
+          institution: d.institution ?? null,
+          district: d.district,
+          state: d.state,
+          registeredAt: now,
+          createdBy: user.email,
+          uid: `TMP-${crypto.randomUUID()}`,
+        })
+        .returning({ id: beneficiaries.id });
+
+      const uid = `NO-${now.getFullYear()}-${String(b.id).padStart(5, "0")}`;
+      await tx.update(beneficiaries).set({ uid }).where(eq(beneficiaries.id, b.id));
+      await tx.insert(timelineEvents).values({
+        beneficiaryId: b.id,
+        type: "registered",
+        title: "Registered with Nirmaan",
+        detail: `Nirmaan ID ${uid} issued (spreadsheet import)`,
+        occurredAt: now,
+        actor: user.name,
+      });
+
+      if (d.programId) {
+        const prog = programMap.get(d.programId);
+        if (prog) {
+          await tx.insert(enrollments).values({
+            beneficiaryId: b.id,
+            programId: prog.id,
+            status: "enrolled",
+            enrolledAt: now,
+            cohort: cohortFor(prog.code, now),
+          });
+          await tx.insert(timelineEvents).values({
+            beneficiaryId: b.id,
+            programId: prog.id,
+            type: "enrolled",
+            title: `Enrolled in ${prog.name}`,
+            occurredAt: now,
+            actor: user.name,
+          });
+        }
+      }
+
+      imported++;
+      createdIds.push(b.id);
+    }
+  });
+
+  if (imported > 0) refresh();
+  return { imported, skippedDuplicates, failed, createdIds };
 }
 
 /* ───────────── Enrollment & progress ───────────── */

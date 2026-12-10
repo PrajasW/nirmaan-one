@@ -196,10 +196,10 @@ export async function seedIfEmpty() {
 
 /** One demo login per role. Created if missing, so existing databases get them too. */
 const DEMO_USERS = [
-  { name: "Nirmaan Admin", email: "admin@nirmaan.org", role: "admin", program: null },
-  { name: "Skilling Program Manager", email: "manager@nirmaan.org", role: "program_manager", program: "SDP" },
-  { name: "Field Officer", email: "field@nirmaan.org", role: "field_officer", program: null },
-  { name: "Leadership Viewer", email: "viewer@nirmaan.org", role: "viewer", program: null },
+  { name: "Priya Sharma", email: "admin@nirmaan.org", role: "admin", program: null },
+  { name: "Karthik Rao", email: "manager@nirmaan.org", role: "program_manager", program: "SDP" },
+  { name: "Ananya Reddy", email: "field@nirmaan.org", role: "field_officer", program: null },
+  { name: "Aarav Kumar", email: "viewer@nirmaan.org", role: "viewer", program: null },
 ] as const;
 export const DEMO_PASSWORD = "Nirmaan@123";
 
@@ -218,6 +218,59 @@ export async function seedDemoUsers() {
       await db.update(user).set({ role: u.role, programId: prog?.id ?? null }).where(sql`email = ${u.email}`);
     }
   }
+  await db.update(user).set({ name: "Priya Sharma" }).where(sql`email = 'admin@nirmaan.org' AND name = 'Nirmaan Admin'`);
+  await db.update(user).set({ name: "Karthik Rao" }).where(sql`email = 'manager@nirmaan.org' AND name = 'Skilling Program Manager'`);
+  await db.update(user).set({ name: "Ananya Reddy" }).where(sql`email = 'field@nirmaan.org' AND name = 'Field Officer'`);
+  await db.update(user).set({ name: "Aarav Kumar" }).where(sql`email = 'viewer@nirmaan.org' AND name = 'Leadership Viewer'`);
+}
+
+/** Link a realistic demo beneficiary to viewer@nirmaan.org so Student/Viewer logins see their own journey. */
+export async function seedDemoViewerBeneficiary() {
+  const existing = (await db.execute(sql`SELECT id FROM beneficiaries WHERE lower(email) = 'viewer@nirmaan.org' LIMIT 1`)).rows;
+  if (existing.length > 0) return;
+  const sap = (await db.select().from(programs).where(sql`code = 'SAP'`)).at(0);
+  if (!sap) return;
+  const now = Date.now();
+  const enrolledAt = new Date(now - 720 * DAY);
+  const completedAt = new Date(now - 20 * DAY);
+  const dob = "2006-05-14";
+  const [b] = await db
+    .insert(beneficiaries)
+    .values({
+      uid: `TMP-VIEWER-${now}`,
+      firstName: "Aarav",
+      lastName: "Kumar",
+      gender: "male",
+      dateOfBirth: dob,
+      phone: "9876501234",
+      email: "viewer@nirmaan.org",
+      guardianName: "Srinivas Kumar",
+      educationLevel: "Class 12 / Inter",
+      institution: "ZPHS Kukatpally",
+      district: "Medchal-Malkajgiri",
+      state: "Telangana",
+      status: "active",
+      registeredAt: enrolledAt,
+      createdBy: "seed",
+    })
+    .returning();
+  const uid = `NO-${enrolledAt.getFullYear()}-${String(b.id).padStart(5, "0")}`;
+  await db.update(beneficiaries).set({ uid }).where(sql`id = ${b.id}`);
+  await db.insert(enrollments).values({
+    beneficiaryId: b.id,
+    programId: sap.id,
+    status: "completed",
+    progress: 100,
+    cohort: `SAP-${enrolledAt.getFullYear()}-A`,
+    outcome: "Completed Class 10 & career readiness",
+    enrolledAt,
+    completedAt,
+  });
+  await db.insert(timelineEvents).values([
+    { beneficiaryId: b.id, type: "registered", title: "Registered with Nirmaan", detail: `Nirmaan ID ${uid} issued`, occurredAt: enrolledAt, actor: "seed" },
+    { beneficiaryId: b.id, programId: sap.id, type: "enrolled", title: `Enrolled in ${sap.name}`, occurredAt: enrolledAt, actor: "seed" },
+    { beneficiaryId: b.id, programId: sap.id, type: "completed", title: `Completed ${sap.name}`, detail: "Completed Class 10 & career readiness", occurredAt: completedAt, actor: "seed" },
+  ]);
 }
 
 /** A few realistic duplicate registrations so Match Review has something to show (demo only, runs once). */

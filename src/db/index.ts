@@ -106,10 +106,11 @@ export function ensureReady(): Promise<void> {
     s.ready = (async () => {
       await s.exec(MIGRATION_SQL);
       if (process.env.SEED_DEMO_DATA !== "false") {
-        const { seedIfEmpty, seedDemoUsers, seedDemoDuplicates } = await import("./seed");
+        const { seedIfEmpty, seedDemoUsers, seedDemoDuplicates, seedDemoViewerBeneficiary } = await import("./seed");
         await seedIfEmpty();
         await seedDemoUsers();
         await seedDemoDuplicates();
+        await seedDemoViewerBeneficiary();
       }
     })().catch((err) => {
       s.ready = undefined;

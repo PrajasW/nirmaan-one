@@ -12,14 +12,14 @@ export const ROLE_LABEL: Record<Role, string> = {
   admin: "Administrator",
   program_manager: "Program Manager",
   field_officer: "Field Officer",
-  viewer: "Viewer",
+  viewer: "Beneficiary (Viewer)",
 };
 
 export const ROLE_DESCRIPTION: Record<Role, string> = {
   admin: "Full access, manages users and roles",
   program_manager: "Manages programs, pathways and enrollments (optionally for one program)",
   field_officer: "Registers beneficiaries, enrolls them and updates progress",
-  viewer: "Read-only dashboards and reports, personal details hidden",
+  viewer: "Views organization-wide impact and their own personal journey",
 };
 
 const PERMISSIONS = {
@@ -32,6 +32,12 @@ const PERMISSIONS = {
   "pii:view": ["admin", "program_manager", "field_officer"],
   "data:export": ["admin", "program_manager"],
   "records:merge": ["admin", "program_manager"],
+  "beneficiaries:list": ["admin", "program_manager", "field_officer"],
+  "eligibility:view": ["admin", "program_manager", "field_officer"],
+  "search:use": ["admin", "program_manager", "field_officer"],
+  "ai:beneficiary": ["admin", "program_manager", "field_officer"],
+  "program:roster": ["admin", "program_manager", "field_officer"],
+  "reports:view": ["admin", "program_manager", "field_officer"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

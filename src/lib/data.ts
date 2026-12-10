@@ -160,6 +160,11 @@ async function getBeneficiaryRaw(id: number) {
   return { b, journey, timeline, eligible };
 }
 
+export async function getBeneficiaryByEmail(email: string) {
+  const [row] = await q<{ id: number }>(sql`SELECT id FROM beneficiaries WHERE lower(email) = lower(${email}) ORDER BY id ASC LIMIT 1`);
+  return row ? getBeneficiary(row.id) : null;
+}
+
 /** Duplicate detection used at registration time. */
 export function findPossibleDuplicates(input: { firstName: string; lastName: string; dateOfBirth: string; phone?: string | null }) {
   return q<{ id: number; uid: string; first_name: string; last_name: string; date_of_birth: string; phone: string | null; district: string; reason: string }>(sql`
@@ -170,6 +175,22 @@ export function findPossibleDuplicates(input: { firstName: string; lastName: str
     WHERE (${input.phone ?? null}::text IS NOT NULL AND phone = ${input.phone ?? null})
        OR (lower(first_name) = lower(${input.firstName}) AND lower(last_name) = lower(${input.lastName}) AND date_of_birth = ${input.dateOfBirth}::date)
     LIMIT 5`);
+}
+
+/** Fast lookup maps for batch duplicate detection during spreadsheet import. */
+export async function getBeneficiaryDuplicateIndex() {
+  const rows = await q<{ id: number; uid: string; first_name: string; last_name: string; date_of_birth: string; phone: string | null }>(sql`
+    SELECT id, uid, first_name, last_name, date_of_birth::text, phone FROM beneficiaries
+  `);
+  const byPhone = new Map<string, { id: number; uid: string; name: string }>();
+  const byNameDob = new Map<string, { id: number; uid: string; name: string }>();
+  for (const r of rows) {
+    const info = { id: r.id, uid: r.uid, name: `${r.first_name} ${r.last_name}` };
+    if (r.phone) byPhone.set(r.phone, info);
+    const key = `${r.first_name.trim().toLowerCase()}|${r.last_name.trim().toLowerCase()}|${r.date_of_birth}`;
+    byNameDob.set(key, info);
+  }
+  return { byPhone, byNameDob };
 }
 
 /* ───────────────────────── Dashboard ───────────────────────── */

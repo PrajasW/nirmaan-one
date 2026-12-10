@@ -1,26 +1,30 @@
 import Link from "next/link";
-import { CalendarClock, Sparkles } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { getEligible, getUpcomingEligible, listPrograms, type EligibleRow } from "@/lib/data";
-import { bulkEnroll } from "@/app/actions";
 import { Card, Empty, PageHeader, fmtDate, programColor } from "@/components/ui";
-import { SubmitButton } from "@/components/submit-button";
+import { Forbidden } from "@/components/forbidden";
 import { requireUser } from "@/lib/session";
-import { canActOnProgram } from "@/lib/rbac";
+import { can, canActOnProgram } from "@/lib/rbac";
+import { ReferralsForm } from "./referrals-form";
 
 export const metadata = { title: "Referrals" };
 
 export default async function EligibilityPage({ searchParams }: { searchParams: Promise<{ program?: string }> }) {
+  const user = await requireUser();
+  if (!can(user, "eligibility:view")) return <Forbidden what="referrals" />;
   const { program } = await searchParams;
-  const [user, eligible, upcoming, programs] = await Promise.all([requireUser(), getEligible(), getUpcomingEligible(), listPrograms()]);
+  const [eligible, upcoming, programs] = await Promise.all([getEligible(), getUpcomingEligible(), listPrograms()]);
   const idx = new Map(programs.map((p, i) => [p.id, i]));
 
   // One row per (beneficiary, target program) — a person may qualify via several feeder programs.
   const dedupe = (rows: EligibleRow[]) => [...new Map(rows.map((r) => [`${r.beneficiary_id}-${r.to_id}`, r])).values()];
-  const all = dedupe(eligible);
+  const scopedFilter = (rows: EligibleRow[]) =>
+    user.role === "program_manager" && user.programId ? rows.filter((r) => r.to_id === user.programId) : rows;
+  const all = scopedFilter(dedupe(eligible));
   const targets = programs.filter((p) => all.some((r) => r.to_id === p.id));
   const active = targets.find((t) => t.name === program || String(t.id) === program) ?? targets[0];
   const rows = active ? all.filter((r) => r.to_id === active.id) : [];
-  const soon = dedupe(upcoming);
+  const soon = scopedFilter(dedupe(upcoming));
   const canEnroll = !!active && canActOnProgram(user, active.id);
 
   return (
@@ -49,48 +53,24 @@ export default async function EligibilityPage({ searchParams }: { searchParams: 
             })}
           </div>
 
-          <form action={bulkEnroll}>
-            <input type="hidden" name="programId" value={active?.id} />
-            <Card
-              bodyClass="p-0"
-              title={<span className="inline-flex items-center gap-2"><Sparkles size={16} className="text-brand-600" /> Eligible for {active?.name}</span>}
-              subtitle={canEnroll ? "Select beneficiaries and enroll them into the next cohort in one step" : "Read-only for your role"}
-              actions={canEnroll && <SubmitButton pendingText="Enrolling…">Enroll selected</SubmitButton>}
-            >
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="border-b border-line bg-slate-50/60">
-                    <tr>
-                      <th className="th w-10"><span className="sr-only">Select</span></th>
-                      <th className="th">Beneficiary</th><th className="th">Age</th><th className="th">District</th>
-                      <th className="th">Qualified via</th><th className="th">Completed on</th><th className="th">Waiting</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {rows.map((r) => {
-                      const days = Math.floor((Date.now() - new Date(r.completed_at).getTime()) / 86_400_000);
-                      return (
-                        <tr key={`${r.beneficiary_id}-${r.to_id}`} className="hover:bg-slate-50/70">
-                          <td className="td">{canEnroll && <input type="checkbox" name="beneficiaryIds" value={r.beneficiary_id} defaultChecked className="size-4 accent-brand-700" />}</td>
-                          <td className="td">
-                            <Link href={`/beneficiaries/${r.beneficiary_id}`} className="font-medium hover:text-brand-700">{r.first_name} {r.last_name}</Link>
-                            <div className="font-mono text-xs text-muted">{r.uid}</div>
-                          </td>
-                          <td className="td tabular-nums">{r.age}</td>
-                          <td className="td">{r.district}</td>
-                          <td className="td text-sm">{r.from_name}</td>
-                          <td className="td text-xs whitespace-nowrap text-muted">{fmtDate(r.completed_at)}</td>
-                          <td className="td text-xs whitespace-nowrap">
-                            <span className={days > 180 ? "font-medium text-amber-700" : "text-muted"}>{days} days</span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          </form>
+          {active && (
+            <ReferralsForm
+              programId={active.id}
+              programName={active.name}
+              canEnroll={canEnroll}
+              rows={rows.map((r) => ({
+                beneficiary_id: r.beneficiary_id,
+                uid: r.uid,
+                first_name: r.first_name,
+                last_name: r.last_name,
+                age: r.age,
+                district: r.district,
+                from_name: r.from_name,
+                completed_at_label: fmtDate(r.completed_at),
+                days: Math.floor((Date.now() - new Date(r.completed_at).getTime()) / 86_400_000),
+              }))}
+            />
+          )}
         </>
       )}
 

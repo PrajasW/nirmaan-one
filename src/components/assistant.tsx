@@ -6,19 +6,29 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArrowUp, Bot, Loader2, RotateCcw, Sparkles, Square, X } from "lucide-react";
 
+import type { Role } from "@/lib/rbac";
+
 type Msg = { role: "user" | "assistant"; content: string; tools?: string[]; error?: boolean };
 
-const SUGGESTIONS = [
+const STAFF_SUGGESTIONS = [
   "Who is eligible for Impact Hiring right now?",
   "Which program has the highest dropout rate?",
   "Show me the journey of a beneficiary named Priya",
   "How many people moved from School Adoption to Skill Development?",
 ];
 
-const STORAGE_KEY = "nirmaan-assistant-v1";
-const APP_LINK = /^\/(beneficiaries|programs|eligibility|reports|match-review|settings|users)(\/[\w-]+)?\/?(\?.*)?$|^\/$/;
+const VIEWER_SUGGESTIONS = [
+  "Show me my current journey and progress",
+  "Am I eligible for the next program?",
+  "What programs does Nirmaan offer?",
+  "How many learners has Nirmaan supported?",
+];
 
-export function Assistant({ userName }: { userName: string }) {
+const APP_LINK = /^\/(beneficiaries|programs|eligibility|reports|organization|map|match-review|settings|users)(\/[\w-]+)?\/?(\?.*)?$|^\/$/;
+
+export function Assistant({ userId, userName, userRole }: { userId: string; userName: string; userRole: Role }) {
+  const storageKey = `nirmaan-assistant-v1:${userId}`;
+  const suggestions = userRole === "viewer" ? VIEWER_SUGGESTIONS : STAFF_SUGGESTIONS;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -27,19 +37,22 @@ export function Assistant({ userName }: { userName: string }) {
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Restore conversation for this browser tab.
+  // Restore conversation scoped to this signed-in user.
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(STORAGE_KEY);
-      if (saved) setMsgs(JSON.parse(saved));
-    } catch {}
-  }, []);
+      sessionStorage.removeItem("nirmaan-assistant-v1");
+      const saved = sessionStorage.getItem(storageKey);
+      setMsgs(saved ? JSON.parse(saved) : []);
+    } catch {
+      setMsgs([]);
+    }
+  }, [storageKey]);
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(msgs.slice(-40)));
+      sessionStorage.setItem(storageKey, JSON.stringify(msgs.slice(-40)));
     } catch {}
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [msgs]);
+  }, [msgs, storageKey]);
 
   // Ctrl/Cmd + J toggles the assistant; custom event lets other UI open it.
   useEffect(() => {
@@ -150,9 +163,14 @@ export function Assistant({ userName }: { userName: string }) {
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
             {msgs.length === 0 && (
               <div className="pt-4">
-                <p className="text-sm text-slate-700">Hi {userName.split(" ")[0]} 👋 Ask me anything about beneficiaries, programs, eligibility or outcomes.</p>
+                <p className="text-sm text-slate-700">
+                  Hi {userName.split(" ")[0]} 👋{" "}
+                  {userRole === "viewer"
+                    ? "Ask me about your journey, Nirmaan's programs, or organization impact."
+                    : "Ask me anything about beneficiaries, programs, eligibility or outcomes."}
+                </p>
                 <div className="mt-4 space-y-2">
-                  {SUGGESTIONS.map((s) => (
+                  {suggestions.map((s) => (
                     <button key={s} onClick={() => send(s)} className="block w-full rounded-lg border border-line px-3 py-2 text-left text-sm text-slate-700 transition hover:border-brand-500 hover:bg-brand-50">
                       {s}
                     </button>

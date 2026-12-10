@@ -18,9 +18,10 @@ function useOutside(ref: React.RefObject<HTMLElement | null>, close: () => void)
   }, [ref, close]);
 }
 
-export function Topbar({ user, alerts, onMenu }: {
+export function Topbar({ user, alerts, canSearch, onMenu }: {
   user: { name: string; email: string; roleLabel: string };
   alerts: Alert[];
+  canSearch: boolean;
   onMenu: () => void;
 }) {
   const router = useRouter();
@@ -43,6 +44,7 @@ export function Topbar({ user, alerts, onMenu }: {
 
   // Ctrl/Cmd+K focuses search.
   useEffect(() => {
+    if (!canSearch) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -51,7 +53,7 @@ export function Topbar({ user, alerts, onMenu }: {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [canSearch]);
 
   // Debounced search, stale requests aborted.
   useEffect(() => {
@@ -93,6 +95,7 @@ export function Topbar({ user, alerts, onMenu }: {
         <Menu size={22} />
       </button>
 
+      {canSearch ? (
       <div ref={searchRef} className="relative max-w-[760px] flex-1">
         <Search size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-slate-400" />
         <input
@@ -139,6 +142,12 @@ export function Topbar({ user, alerts, onMenu }: {
           </div>
         )}
       </div>
+      ) : (
+        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm text-slate-600">
+          <span className="size-2 rounded-full bg-brand-600" />
+          <span>{user.roleLabel} View</span>
+        </div>
+      )}
 
       <div className="ml-auto flex items-center gap-2 sm:gap-4">
         <button

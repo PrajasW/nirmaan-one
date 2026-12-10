@@ -1,16 +1,24 @@
 import Link from "next/link";
-import { Download, Search, UserPlus } from "lucide-react";
-import { listBeneficiaries, listPrograms } from "@/lib/data";
+import { redirect } from "next/navigation";
+import { Download, FileSpreadsheet, Search, UserPlus } from "lucide-react";
+import { getBeneficiaryByEmail, listBeneficiaries, listPrograms } from "@/lib/data";
 import { Card, Empty, PageHeader, fmtDate, fmtNum } from "@/components/ui";
+import { Forbidden } from "@/components/forbidden";
 import { requireUser } from "@/lib/session";
 import { can } from "@/lib/rbac";
 
 export const metadata = { title: "Beneficiaries" };
 
 export default async function BeneficiariesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await requireUser();
+  if (!can(user, "beneficiaries:list")) {
+    const own = await getBeneficiaryByEmail(user.email);
+    if (own) redirect(`/beneficiaries/${own.b.id}`);
+    return <Forbidden what="the beneficiary directory" />;
+  }
   const sp = await searchParams;
   const filters = { q: sp.q, program: sp.program ? Number(sp.program) : undefined, status: sp.status || undefined, page: Number(sp.page ?? 1) };
-  const [user, { rows, total, page, pageSize }, programs] = await Promise.all([requireUser(), listBeneficiaries(filters), listPrograms()]);
+  const [{ rows, total, page, pageSize }, programs] = await Promise.all([listBeneficiaries(filters), listPrograms()]);
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const qs = (p: number) => {
     const u = new URLSearchParams(Object.entries({ ...sp, page: String(p) }).filter(([, v]) => v) as [string, string][]);
@@ -25,6 +33,7 @@ export default async function BeneficiariesPage({ searchParams }: { searchParams
         actions={
           <>
             {can(user, "data:export") && <a href="/api/export?type=beneficiaries" className="btn-secondary"><Download size={16} /> Export CSV</a>}
+            {can(user, "beneficiary:write") && <Link href="/beneficiaries/new?mode=import" className="btn-secondary"><FileSpreadsheet size={16} /> Import Excel / CSV</Link>}
             {can(user, "beneficiary:write") && <Link href="/beneficiaries/new" className="btn-primary"><UserPlus size={16} /> Register</Link>}
           </>
         }

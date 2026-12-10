@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, CircleDot, LogIn, Sparkles, StickyNote, UserPlus, XCircle } from "lucide-react";
-import { getBeneficiary, listPrograms } from "@/lib/data";
+import { getBeneficiary, getBeneficiaryByEmail, listPrograms } from "@/lib/data";
 import { addNote, enrollBeneficiary, updateEnrollment } from "@/app/actions";
 import { Card, ProgressBar, StatusBadge, fmtDate, programColor } from "@/components/ui";
+import { Forbidden } from "@/components/forbidden";
 import { SubmitButton } from "@/components/submit-button";
 import { requireUser } from "@/lib/session";
 import { can, canActOnProgram, maskEmail, maskPhone } from "@/lib/rbac";
@@ -22,20 +23,26 @@ export default async function BeneficiaryPage({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { registered } = await searchParams;
-  const [user, data, programs] = await Promise.all([requireUser(), getBeneficiary(Number(id)), listPrograms()]);
+  const user = await requireUser();
+  const canList = can(user, "beneficiaries:list");
+  if (!canList) {
+    const own = await getBeneficiaryByEmail(user.email);
+    if (!own || own.b.id !== Number(id)) return <Forbidden what="other beneficiaries' profiles" />;
+  }
+  const [data, programs] = await Promise.all([getBeneficiary(Number(id)), listPrograms()]);
   if (!data) notFound();
   const { b, journey, timeline, eligible } = data;
   const idx = new Map(programs.map((p, i) => [p.id, i]));
   const enrolledIds = new Set(journey.map((j) => j.program_id));
   const available = programs.filter((p) => p.status === "active" && !enrolledIds.has(p.id) && canActOnProgram(user, p.id));
-  const pii = can(user, "pii:view");
+  const pii = can(user, "pii:view") || !canList;
   const hidden = <span className="text-xs text-muted italic">Hidden for your role</span>;
   const eligibleTargets = [...new Map(eligible.map((e) => [e.to_id, e])).values()];
 
   return (
     <>
-      <Link href="/beneficiaries" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-        <ArrowLeft size={14} /> Beneficiaries
+      <Link href={canList ? "/beneficiaries" : "/"} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+        <ArrowLeft size={14} /> {canList ? "Beneficiaries" : "Dashboard"}
       </Link>
 
       {registered && (
@@ -124,7 +131,7 @@ export default async function BeneficiaryPage({ params, searchParams }: {
             </div>
           )}
 
-          <Card title="Program enrollments" subtitle="Update progress, status and outcomes" bodyClass="divide-y divide-line">
+          <Card title="Program enrollments" subtitle={can(user, "enrollment:write") ? "Update progress, status and outcomes" : "Your program enrollments and progress"} bodyClass="divide-y divide-line">
             {journey.length === 0 && <p className="p-5 text-sm text-muted">No enrollments yet.</p>}
             {journey.map((j) => !canActOnProgram(user, j.program_id) ? (
               <div key={j.id} className="flex flex-wrap items-center gap-3 p-5">

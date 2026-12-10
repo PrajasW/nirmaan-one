@@ -68,10 +68,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               <div className="mb-1.5 font-medium text-slate-700">Demo accounts (password <b>Nirmaan@123</b>) — click to fill:</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {[
-                  ["admin@nirmaan.org", "Administrator"],
-                  ["manager@nirmaan.org", "Program Manager (SDP)"],
-                  ["field@nirmaan.org", "Field Officer"],
-                  ["viewer@nirmaan.org", "Viewer"],
+                  ["admin@nirmaan.org", "Priya Sharma · Admin"],
+                  ["manager@nirmaan.org", "Karthik Rao · Manager (SDP)"],
+                  ["field@nirmaan.org", "Ananya Reddy · Field Officer"],
+                  ["viewer@nirmaan.org", "Aarav Kumar · Beneficiary"],
                 ].map(([email, role]) => (
                   <button key={email} type="button"
                     onClick={(e) => {

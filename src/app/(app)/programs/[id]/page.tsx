@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
-import { getProgram, getEligible, listPrograms } from "@/lib/data";
+import { ArrowLeft, ArrowRight, Sparkles, Trash2 } from "lucide-react";
+import { getBeneficiaryByEmail, getProgram, getEligible, listPrograms } from "@/lib/data";
 import { addPathway, removePathway, setProgramStatus } from "@/app/actions";
 import { Card, Empty, ProgressBar, Stat, StatusBadge, fmtDate } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { requireUser } from "@/lib/session";
-import { canActOnProgram } from "@/lib/rbac";
+import { can, canActOnProgram } from "@/lib/rbac";
 
 export default async function ProgramPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ status?: string; all?: string }>;
@@ -15,6 +15,9 @@ export default async function ProgramPage({ params, searchParams }: {
   const { status, all: showAll } = await searchParams;
   const [user, data, all, eligible] = await Promise.all([requireUser(), getProgram(Number(id)), listPrograms(), getEligible({ programId: Number(id) })]);
   if (!data) notFound();
+  const own = user.role === "viewer" ? await getBeneficiaryByEmail(user.email) : null;
+  const myEnrollment = own?.journey.find((j) => j.program_id === Number(id)) ?? null;
+  const myEligibility = own?.eligible.find((e) => e.to_id === Number(id)) ?? null;
   const { program: p, roster, pathwaysOut, pathwaysIn } = data;
   const filtered = status ? roster.filter((r) => r.status === status) : roster;
   const PAGE = 40;
@@ -22,6 +25,8 @@ export default async function ProgramPage({ params, searchParams }: {
   const closed = p.completed + p.dropped;
   const others = all.filter((o) => o.id !== p.id);
   const manage = canActOnProgram(user, p.id, "program:manage");
+  const showRoster = can(user, "program:roster");
+  const showEligibility = can(user, "eligibility:view");
 
   return (
     <>
@@ -51,8 +56,29 @@ export default async function ProgramPage({ params, searchParams }: {
         <Stat label="Total enrolled (all-time)" value={p.total} />
         <Stat label="Currently active" value={p.active} hint={p.capacity ? `${Math.round((100 * p.active) / p.capacity)}% of capacity` : undefined} />
         <Stat label="Completion rate" value={closed ? `${Math.round((100 * p.completed) / closed)}%` : "—"} hint={`${p.completed} completed · ${p.dropped} dropped`} />
-        <Stat label="Eligible to join" value={eligible.length} hint="Completed a feeder program" href="/eligibility" />
+        <Stat label="Eligible to join" value={eligible.length} hint="Completed a feeder program" href={showEligibility ? "/eligibility" : undefined} />
       </div>
+
+      {myEnrollment && (
+        <Card className="mt-6 border-l-4 border-l-brand-700" title="Your enrollment in this program"
+          actions={<Link href={`/beneficiaries/${own!.b.id}`} className="text-xs font-medium text-brand-700 hover:underline">Open My Journey →</Link>}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div><div className="text-xs text-muted">Status</div><div className="mt-1"><StatusBadge status={myEnrollment.status} /></div></div>
+            <div><div className="text-xs text-muted">Cohort</div><div className="mt-1 text-sm font-medium">{myEnrollment.cohort ?? "—"}</div></div>
+            <div><div className="text-xs text-muted">Enrolled On</div><div className="mt-1 text-sm">{fmtDate(myEnrollment.enrolled_at)}</div></div>
+            <div><div className="text-xs text-muted">{myEnrollment.completed_at ? "Completed On" : "Progress"}</div><div className="mt-1 text-sm">{myEnrollment.completed_at ? fmtDate(myEnrollment.completed_at) : `${myEnrollment.progress}%`}</div></div>
+          </div>
+          <div className="mt-4"><ProgressBar value={myEnrollment.progress} /></div>
+          {myEnrollment.outcome && <p className="mt-3 text-sm text-slate-700"><span className="font-medium">Outcome:</span> {myEnrollment.outcome}</p>}
+        </Card>
+      )}
+
+      {!myEnrollment && myEligibility && (
+        <div className="mt-6 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
+          <Sparkles size={18} className="shrink-0 text-brand-700" />
+          <span>You completed <b>{myEligibility.from_name}</b> and qualify to join <b>{p.name}</b>. Contact your Nirmaan coordinator to enroll.</span>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card title="Feeds into (next stage)" subtitle="Completing this program qualifies people for…">
@@ -75,7 +101,7 @@ export default async function ProgramPage({ params, searchParams }: {
         </Card>
       </div>
 
-      <Card
+      {showRoster && <Card
         className="mt-6"
         title="Beneficiary roster"
         bodyClass="p-0"
@@ -119,7 +145,7 @@ export default async function ProgramPage({ params, searchParams }: {
             </div>
           )}
         </div>
-      </Card>
+      </Card>}
     </>
   );
 }

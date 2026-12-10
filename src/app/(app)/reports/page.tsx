@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { getReports, listPrograms } from "@/lib/data";
 import { Card, PageHeader, Stat, programColor } from "@/components/ui";
+import { Forbidden } from "@/components/forbidden";
 import { GenderChart, YearlyCompletions } from "@/components/charts";
 import { requireUser } from "@/lib/session";
 import { can } from "@/lib/rbac";
@@ -8,7 +9,9 @@ import { can } from "@/lib/rbac";
 export const metadata = { title: "Analytics" };
 
 export default async function ReportsPage() {
-  const [user, r, programs] = await Promise.all([requireUser(), getReports(), listPrograms()]);
+  const user = await requireUser();
+  if (!can(user, "reports:view")) return <Forbidden what="organization analytics" />;
+  const [r, programs] = await Promise.all([getReports(), listPrograms()]);
   const progs = programs.map((p, i) => ({ code: p.code, color: programColor(i) }));
   const years = [...new Set(r.yearly.map((y) => y.year))].sort();
   const yearly = years.map((year) => ({

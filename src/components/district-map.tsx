@@ -30,7 +30,7 @@ const METRICS: Metric[] = [
   { key: "completion", label: "Completion rate", rateOf: ["completed", "closed"] },
 ];
 
-const TEAL_RAMP: [number, string][] = [[0, "#a3cbd6"], [0.25, "#7fb0c1"], [0.5, "#5B91A3"], [0.75, "#3f6d86"], [1, "#2F4A63"]];
+const COLOR_RAMP: [number, string][] = [[0, "#bae6fd"], [0.25, "#34d399"], [0.5, "#facc15"], [0.75, "#f97316"], [1, "#dc2626"]];
 const EMPTY_FILL = "#e9eef1";
 const INK = "#1b1f1d";
 const W = 640;
@@ -43,9 +43,9 @@ function hex(c: string) {
 }
 function rampColor(t: number) {
   const x = Math.max(0, Math.min(1, t));
-  for (let i = 1; i < TEAL_RAMP.length; i++) {
-    const [p1, c1] = TEAL_RAMP[i];
-    const [p0, c0] = TEAL_RAMP[i - 1];
+  for (let i = 1; i < COLOR_RAMP.length; i++) {
+    const [p1, c1] = COLOR_RAMP[i];
+    const [p0, c0] = COLOR_RAMP[i - 1];
     if (x <= p1) {
       const f = (x - p0) / (p1 - p0);
       const a = hex(c0);
@@ -53,7 +53,7 @@ function rampColor(t: number) {
       return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",")})`;
     }
   }
-  return TEAL_RAMP[TEAL_RAMP.length - 1][1];
+  return COLOR_RAMP[COLOR_RAMP.length - 1][1];
 }
 
 /** Pixel offset + anchor for Plotly-style text positions. */
@@ -200,7 +200,7 @@ export function DistrictMap({ districts, outside, suppressBelow }: {
         {/* Horizontal colour scale */}
         <div className="mx-auto mt-1 w-1/2 min-w-[220px]">
           <div className="mb-1 text-center text-[11px] text-slate-600">{metric.label}</div>
-          <div className="h-2.5 rounded-sm" style={{ background: `linear-gradient(to right, ${TEAL_RAMP.map(([p, c]) => `${c} ${p * 100}%`).join(", ")})` }} />
+          <div className="h-3 rounded-sm" style={{ background: `linear-gradient(to right, ${COLOR_RAMP.map(([p, c]) => `${c} ${p * 100}%`).join(", ")})` }} />
           <div className="relative mt-1 h-4 text-[10px] text-slate-500">
             {ticks.map((t) => (
               <span key={t} className="absolute -translate-x-1/2" style={{ left: `${(t / zmax) * 100}%` }}>
@@ -282,7 +282,7 @@ export function DistrictMap({ districts, outside, suppressBelow }: {
                       <span className="text-slate-600 tabular-nums">{show(v)}</span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full" style={{ width: `${((v ?? 0) / rankedMax) * 100}%`, background: d.id === selected ? "#131B2B" : "#3f6d86" }} />
+                      <div className="h-full rounded-full" style={{ width: `${((v ?? 0) / rankedMax) * 100}%`, background: d.id === selected ? "#131B2B" : v != null ? rampColor(v / zmax) : "#94a3b8" }} />
                     </div>
                   </button>
                 </li>

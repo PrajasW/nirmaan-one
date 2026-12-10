@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bot, GitCompareArrows, Home, Layers, Map as MapIcon, Send, Settings, Users, X } from "lucide-react";
+import { BarChart3, Bot, Building2, FileSpreadsheet, GitCompareArrows, Home, Layers, Map as MapIcon, Send, Settings, ShieldCheck, Users, X } from "lucide-react";
 import { Logo } from "./logo";
 
 type Props = {
@@ -12,21 +12,41 @@ type Props = {
   referrals: number;
   matches: number;
   canReviewMatches: boolean;
+  canListBeneficiaries: boolean;
+  canWriteBeneficiary: boolean;
+  canViewEligibility: boolean;
+  canViewReports: boolean;
+  canManageUsers: boolean;
+  myBeneficiaryId: number | null;
 };
 
-export function Sidebar({ open, onClose, referrals, matches, canReviewMatches }: Props) {
+export function Sidebar({ open, onClose, referrals, matches, canReviewMatches, canListBeneficiaries, canWriteBeneficiary, canViewEligibility, canViewReports, canManageUsers, myBeneficiaryId }: Props) {
   const path = usePathname();
   const NAV = [
     { href: "/", label: "Dashboard", icon: Home, match: (p: string) => p === "/" },
-    { href: "/beneficiaries", label: "Beneficiaries", icon: Users, match: (p: string) => p.startsWith("/beneficiaries") },
+    ...(canListBeneficiaries
+      ? [{ href: "/beneficiaries", label: "Beneficiaries", icon: Users, match: (p: string) => p.startsWith("/beneficiaries") && !p.startsWith("/beneficiaries/new") }]
+      : myBeneficiaryId
+        ? [{ href: `/beneficiaries/${myBeneficiaryId}`, label: "My Journey", icon: Users, match: (p: string) => p.startsWith("/beneficiaries") }]
+        : []),
+    ...(canWriteBeneficiary
+      ? [{ href: "/beneficiaries/new?mode=import", label: "Import Excel / CSV", icon: FileSpreadsheet, match: (p: string) => p.startsWith("/beneficiaries/new") }]
+      : []),
     { href: "/programs", label: "Programs", icon: Layers, match: (p: string) => p.startsWith("/programs") },
-    { href: "/eligibility", label: "Referrals", icon: Send, match: (p: string) => p.startsWith("/eligibility"), badge: referrals, badgeTone: "green" },
-    { href: "/reports", label: "Analytics", icon: BarChart3, match: (p: string) => p.startsWith("/reports") },
+    ...(canViewEligibility
+      ? [{ href: "/eligibility", label: "Referrals", icon: Send, match: (p: string) => p.startsWith("/eligibility"), badge: referrals, badgeTone: "green" }]
+      : []),
+    ...(canViewReports
+      ? [{ href: "/reports", label: "Analytics", icon: BarChart3, match: (p: string) => p.startsWith("/reports") }]
+      : [{ href: "/organization", label: "Organization", icon: Building2, match: (p: string) => p.startsWith("/organization") }]),
     { href: "/map", label: "District Map", icon: MapIcon, match: (p: string) => p.startsWith("/map") },
     ...(canReviewMatches
       ? [{ href: "/match-review", label: "Match Review", icon: GitCompareArrows, match: (p: string) => p.startsWith("/match-review"), badge: matches, badgeTone: "amber" }]
       : []),
-    { href: "/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/settings") || p.startsWith("/users") },
+    ...(canManageUsers
+      ? [{ href: "/users", label: "Users & Roles", icon: ShieldCheck, match: (p: string) => p.startsWith("/users") }]
+      : []),
+    { href: "/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/settings") },
   ];
 
   return (
